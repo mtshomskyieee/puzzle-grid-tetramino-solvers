@@ -13,9 +13,12 @@ __pycache__/
 # Generated at runtime
 data/policy_data/
 models/*_trained/
+models/*_notebook_demo/
+.ipynb_checkpoints/
 /tmp/*.log
 
 # Local study write-ups — not published with this package
 # (docs/README.md is published as the docs entrypoint)
 docs/*
 !docs/README.md
+!docs/SolverOverview.pptx
