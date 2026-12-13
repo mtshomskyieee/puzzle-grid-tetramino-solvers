@@ -16,6 +16,13 @@ The headline arc (max lines cleared on mixed games): **VAE ≈ 0 → GAN ≈ 6 �
 ranking ≈ 150+**. See [`docs/VAE_to_GAN_to_TransformerRanking.md`](docs/VAE_to_GAN_to_TransformerRanking.md)
 for the full story.
 
+**On Hugging Face:**
+- Models + notebooks — [`mtshomskyieee/puzzle-grid-tetramino-solvers`](https://huggingface.co/mtshomskyieee/puzzle-grid-tetramino-solvers)
+  (transformer scorer, soft-distilled transformer policy, GAN v2, VAE v2, VAE v1)
+- Dataset — [`mtshomskyieee/puzzle-grid-tetramino-games`](https://huggingface.co/datasets/mtshomskyieee/puzzle-grid-tetramino-games)
+  (`heuristic_clean` self-play games, plus the `policy_distill_hard` / `policy_distill_soft`
+  transformer-distillation records that are not shipped in this repo)
+
 **Architecture decisions** live in [`adr/`](adr/) (layout, engine, replay, solvers,
 Python style, agent `.env` usage, and MIT / human–AI-friendly norms). The package is
 [MIT licensed](LICENSE).
@@ -30,6 +37,7 @@ data/     training_data_clean/   heuristic self-play games (ships with the repo)
 models/   vae_clean/  gan_clean_v2/  transformer_scorer/  transformer_policy_soft/
           tetris_vae_v1_*            pretrained models (ship so you can replay immediately)
 docs/     design write-ups, one per stage (see docs/README.md)
+notebooks/  step-through IPython labs (VAE / GAN / transformer) — see notebooks/README.md
 src/
   _env.sh          # source this before running anything (sets PYTHONPATH + REPO_ROOT)
   engine/          # step 0: the puzzlegrid package + main.py (the API server)
@@ -41,6 +49,26 @@ src/
 
 The "solvers" (training) and "replay" (playing) code are split into separate folders on
 purpose, so you can read *how a model is trained* separately from *how it plays*.
+
+### Getting the data and models from Hugging Face
+
+`data/` and `models/` already ship with this repo. The Hugging Face copies are mirrors, plus the
+policy-distillation data used for `transformer_policy_soft`:
+
+```bash
+# models: Hub folders map to this repo's models/ layout
+hf download mtshomskyieee/puzzle-grid-tetramino-solvers --local-dir hf_models
+cp hf_models/transformer_scorer/*      models/transformer_scorer/
+cp hf_models/transformer_policy_soft/* models/transformer_policy_soft/
+cp hf_models/gan_v2/*                  models/gan_clean_v2/
+cp hf_models/vae_v2/*                  models/vae_clean/
+cp hf_models/vae_v1/*                  models/
+
+# dataset: heuristic games + distillation records
+hf download mtshomskyieee/puzzle-grid-tetramino-games --repo-type dataset --local-dir hf_data
+uv run train-vae --data-dir hf_data/heuristic_clean/games
+uv run train-policy --data-dir hf_data/policy_distill_soft
+```
 
 ---
 
@@ -74,8 +102,8 @@ cp .env.example .env    # then edit .env and set OPENAI_API_KEY
 | `uv run validate-data` / `uv run analyze-data` | check / summarize the data | auto / — |
 | `uv run train-vae` · `train-gan` · `train-transformer` | train a solver (also `train-vae1`, `train-policy`, `distill`) | — |
 | `uv run play-vae` | step 2 — VAE v2 plays | auto |
-| `uv run play-gan` | step 3 — GAN plays (in-process) | — |
-| `uv run play-transformer` | step 4 — the scorer plays (best player, in-process) | — |
+| `uv run play-gan` | step 3 — GAN plays | auto |
+| `uv run play-transformer` | step 4 — the scorer plays (best player) | auto |
 | `uv run play-agents` | step 5 — LangGraph agent plays | auto |
 
 Extra args pass straight through, e.g. `uv run play-vae --max-moves 50` or
@@ -88,6 +116,20 @@ invocations, `source src/_env.sh` first to set `PYTHONPATH`.
 The pytest suite (`uv run test`, 18 tests) is fast and offline — it lives in `tests/`, one
 file per step (`test_engine.py`, `test_heuristic_data.py`, `test_vae_solver.py`,
 `test_gan_solver.py`, `test_transformer_solver.py`, `test_agents_solver.py`).
+
+### Research notebooks
+
+IPython labs for presenting and probing each learned solver (CNN / latent
+activations, GAN feature-based selection, transformer attention):
+
+```bash
+uv sync --group notebooks          # matplotlib + ipykernel + ipywidgets
+# then open notebooks/01_vae_training_and_solver.ipynb  (kernel = this .venv)
+#         notebooks/02_gan_training_and_solver.ipynb
+#         notebooks/03_transformer_training_and_solver.ipynb
+```
+
+See [`notebooks/README.md`](notebooks/README.md).
 
 ---
 
@@ -164,7 +206,7 @@ model an **explicit line-clearing objective** the VAE lacked. It clears a few li
 # train (optional — a pretrained model ships in models/gan_clean_v2/)
 uv run train-gan                   # -> models/gan_trained/
 
-# play (in-process; no server needed)
+# play (auto-starts the engine — open http://localhost:8000/ to watch)
 uv run play-gan
 ```
 
@@ -184,7 +226,7 @@ This is the model the agents step relies on.
 # train the scorer (optional — ships in models/transformer_scorer/)
 uv run train-transformer           # -> models/transformer_scorer_trained/
 
-# play (in-process; no server needed)
+# play (auto-starts the engine — open http://localhost:8000/ to watch)
 uv run play-transformer --max-moves 200
 ```
 
