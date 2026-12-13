@@ -16,6 +16,13 @@ The headline arc (max lines cleared on mixed games): **VAE ≈ 0 → GAN ≈ 6 �
 ranking ≈ 150+**. See [`docs/VAE_to_GAN_to_TransformerRanking.md`](docs/VAE_to_GAN_to_TransformerRanking.md)
 for the full story.
 
+**On Hugging Face:**
+- Models + notebooks — [`mtshomskyieee/puzzle-grid-tetramino-solvers`](https://huggingface.co/mtshomskyieee/puzzle-grid-tetramino-solvers)
+  (transformer scorer, soft-distilled transformer policy, GAN v2, VAE v2, VAE v1)
+- Dataset — [`mtshomskyieee/puzzle-grid-tetramino-games`](https://huggingface.co/datasets/mtshomskyieee/puzzle-grid-tetramino-games)
+  (`heuristic_clean` self-play games, plus the `policy_distill_hard` / `policy_distill_soft`
+  transformer-distillation records that are not shipped in this repo)
+
 **Architecture decisions** live in [`adr/`](adr/) (layout, engine, replay, solvers,
 Python style, agent `.env` usage, and MIT / human–AI-friendly norms). The package is
 [MIT licensed](LICENSE).
@@ -42,6 +49,26 @@ src/
 
 The "solvers" (training) and "replay" (playing) code are split into separate folders on
 purpose, so you can read *how a model is trained* separately from *how it plays*.
+
+### Getting the data and models from Hugging Face
+
+`data/` and `models/` already ship with this repo. The Hugging Face copies are mirrors, plus the
+policy-distillation data used for `transformer_policy_soft`:
+
+```bash
+# models: Hub folders map to this repo's models/ layout
+hf download mtshomskyieee/puzzle-grid-tetramino-solvers --local-dir hf_models
+cp hf_models/transformer_scorer/*      models/transformer_scorer/
+cp hf_models/transformer_policy_soft/* models/transformer_policy_soft/
+cp hf_models/gan_v2/*                  models/gan_clean_v2/
+cp hf_models/vae_v2/*                  models/vae_clean/
+cp hf_models/vae_v1/*                  models/
+
+# dataset: heuristic games + distillation records
+hf download mtshomskyieee/puzzle-grid-tetramino-games --repo-type dataset --local-dir hf_data
+uv run train-vae --data-dir hf_data/heuristic_clean/games
+uv run train-policy --data-dir hf_data/policy_distill_soft
+```
 
 ---
 
